@@ -23,8 +23,8 @@ class ListOrganizations extends ListRecords
 	{
 		return [
 			'all' => Tab::make('All'),
-			'clients' => Tab::make('Clients')
-				->modifyQueryUsing(fn(Builder $query) => $query->clients()),
+			'customers' => Tab::make('Customers')
+				->modifyQueryUsing(fn(Builder $query) => $query->customers()),
 			'vendors' => Tab::make('Vendors')
 				->modifyQueryUsing(fn(Builder $query) => $query->vendors()),
 			'prospects' => Tab::make('Prospects')
