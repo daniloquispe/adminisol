@@ -15,7 +15,7 @@ return new class extends Migration
 		{
 			$table->tinyIncrements('id');
 			$table->unsignedInteger('client_id');
-			$table->string('name', 255);
+			$table->string('name', 255)->unique();
 			$table->date('registered_at')->nullable();
 			$table->date('expiring_at')->nullable();
 			$table->date('cancelled_at')->nullable();
