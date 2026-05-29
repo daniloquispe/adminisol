@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Filament\Resources\Countries\Tables;
+
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Support\Enums\FontWeight;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+
+class CountriesTable
+{
+	public static function configure(Table $table): Table
+	{
+		return $table
+			->columns([
+				TextColumn::make('code_2')
+					->searchable(),
+				TextColumn::make('code_3')
+					->searchable(),
+				TextColumn::make('name')
+					->weight(FontWeight::Bold)
+					->searchable(),
+			])
+			->filters([
+				//
+			])
+			->recordActions([
+				EditAction::make(),
+			])
+			->toolbarActions([
+				BulkActionGroup::make([
+					DeleteBulkAction::make(),
+				]),
+			]);
+	}
+}
