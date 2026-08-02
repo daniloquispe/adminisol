@@ -23,7 +23,10 @@ return new class extends Migration
 			$table->string('last_name');
 			$table->string('first_name');
 			$table->string('nickname')->nullable();
-			$table->date('birthdate')->nullable();
+			$table->string('identity_doc_number', 8)->nullable()->unique();
+			$table->unsignedSmallInteger('dob_year')->nullable();
+			$table->unsignedTinyInteger('dob_month')->nullable();
+			$table->unsignedTinyInteger('dob_day')->nullable();
 			$table->tinyInteger('status');
 			$table->text('notes')->nullable();
 			$table->string('avatar_filename', 255)->nullable();

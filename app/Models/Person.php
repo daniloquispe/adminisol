@@ -23,8 +23,6 @@ abstract class Person extends Model
 {
     use HasFactory;
 
-	protected $fillable = ['first_name', 'last_name', 'birthdate'];
-
 	protected $casts = ['birthdate' => 'date'];
 
 	public function lastAndFirstName(): Attribute

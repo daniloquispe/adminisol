@@ -51,6 +51,11 @@ class ContactForm
 						->schema([
 							// Nickname
 							TextInput::make('nickname'),
+							// Identity document
+							TextInput::make('identity_doc_number')
+								->label('Identity document')
+								->prefix('DNI')
+								->maxLength(8),
 							// Birthdate
 							DatePicker::make('birthdate'),
 						]),
