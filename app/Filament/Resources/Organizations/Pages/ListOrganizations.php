@@ -22,13 +22,13 @@ class ListOrganizations extends ListRecords
 	public function getTabs(): array
 	{
 		return [
-			'all' => Tab::make('All'),
 			'customers' => Tab::make('Customers')
 				->modifyQueryUsing(fn(Builder $query) => $query->customers()),
 			'vendors' => Tab::make('Vendors')
 				->modifyQueryUsing(fn(Builder $query) => $query->vendors()),
 			'prospects' => Tab::make('Prospects')
 				->modifyQueryUsing(fn(Builder $query) => $query->prospects()),
+			'all' => Tab::make('All'),
 		];
 	}
 }
