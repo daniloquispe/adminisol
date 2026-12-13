@@ -32,7 +32,7 @@ class Bank extends Model
 	 */
 	public function swift(): Attribute
 	{
-		return Attribute::make(set: fn($value) => strtoupper($value));
+		return Attribute::make(set: fn($value) => $value === null || trim($value) === '' ? null : strtoupper($value));
 	}
 
 }
