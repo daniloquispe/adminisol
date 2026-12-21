@@ -3,42 +3,89 @@
 namespace App\Actions;
 
 use App\Mail\RenewalNotification;
-use App\Models\Contact;
-use App\Models\Organization;
 use App\Models\Renewal;
+use App\Models\RenewalNotificationDelivery;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 class SendRenewalNotification
 {
-	public function execute(Renewal $renewal, Collection $bankAccounts): void
+	public function execute(Renewal $renewal, Collection $bankAccounts): bool
 	{
-		$customer = $renewal->customer()
-			->with('activeContacts')
-			->first();
+		$customer = $renewal->customer()->first();
+		$billingContacts = $customer?->activeBillingContacts()->get() ?? collect();
 
-		$billingContacts = $customer->activeContacts()
-			->wherePivot('is_billing', true)
-			->get();
+		if ($billingContacts->isEmpty()) {
+			Log::warning('Renewal notification has no active billing contacts.', [
+				'renewal_id' => $renewal->id,
+				'customer_id' => $renewal->customer_id,
+			]);
 
-		if (!$billingContacts->count())
-			return;
+			return false;
+		}
 
-//		Mail::to($billingContacts)->send(new RenewalNotification('domain.com'));
-		foreach ($billingContacts as $billingContact)
-			Mail::to($this->getContactEmail($billingContact, $customer))->send(new RenewalNotification($billingContact->first_name, $renewal, $bankAccounts));
+		$recipients = [];
+		$allDelivered = true;
 
-		// Mask as "notification sent"
-		$renewal->update(['notification_sent_at' => Carbon::today()]);
-	}
+		foreach ($billingContacts as $billingContact) {
+			$email = strtolower(trim((string) $billingContact->pivot->email));
 
-	private function getContactEmail(Contact $contact, Organization $customer): string
-	{
-		return $contact->organizations()
-			->where('organization_id', $customer->id)
-			->first()
-			->pivot
-			->email;
+			if ($email === '') {
+				$allDelivered = false;
+				Log::warning('Active billing contact has no e-mail address.', [
+					'renewal_id' => $renewal->id,
+					'contact_id' => $billingContact->id,
+				]);
+
+				continue;
+			}
+
+			$recipients[$email] ??= $billingContact;
+		}
+
+		foreach ($recipients as $email => $billingContact) {
+			$delivery = RenewalNotificationDelivery::query()->firstOrCreate([
+				'renewal_id' => $renewal->id,
+				'email' => $email,
+			]);
+
+			if ($delivery->sent_at) {
+				continue;
+			}
+
+			$delivery->attempts++;
+			$delivery->last_error = null;
+			$delivery->save();
+
+			try {
+				Mail::to($email)->send(new RenewalNotification($billingContact->first_name, $renewal, $bankAccounts));
+			} catch (Throwable $exception) {
+				$delivery->last_error = $exception->getMessage();
+				$delivery->save();
+
+				Log::warning('Renewal e-mail delivery failed.', [
+					'renewal_id' => $renewal->id,
+					'email' => $email,
+					'error' => $exception->getMessage(),
+				]);
+
+				$allDelivered = false;
+				continue;
+			}
+
+			$delivery->sent_at = Carbon::now();
+			$delivery->last_error = null;
+			$delivery->save();
+		}
+
+		if ($allDelivered) {
+			$timezone = config('renewals.schedule.timezone', config('app.timezone'));
+			$renewal->update(['notification_sent_at' => Carbon::today($timezone)]);
+		}
+
+		return $allDelivered;
 	}
 }

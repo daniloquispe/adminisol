@@ -155,14 +155,21 @@ class RenewalResource extends Resource
 //					->action(fn (Renewal $record) => (new SendRenewalNotification())->execute($record))
 					->action(function (SendRenewalNotification $notifyAction, Renewal $record)
 					{
-						$notifyAction->execute($record, static::getBankAccounts());
+						$sent = $notifyAction->execute($record, static::getBankAccounts());
 
-						// Notification
-						Notification::make()
-							->title('Sent')
-							->body('Notification sent to customer contacts')
-							->success()
-							->send();
+						$notification = Notification::make()
+							->title($sent ? 'Sent' : 'Notification pending')
+							->body($sent
+								? 'Notification sent to all billing contacts'
+								: 'Some billing contacts still need a successful delivery');
+
+						if ($sent) {
+							$notification->success();
+						} else {
+							$notification->warning();
+						}
+
+						$notification->send();
 					})
 					->disabled(fn(Renewal $record): bool => $record->customer->activeBillingContacts()->doesntExist())
 					->requiresConfirmation()

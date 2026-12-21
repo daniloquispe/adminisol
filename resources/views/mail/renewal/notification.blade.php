@@ -29,20 +29,20 @@
 		@foreach($renewal->hostingAccounts as $hostingAccount)
 			<tr>
 				<td>Renovación de cuenta de hosting {{ $hostingAccount->plan->name }}</td>
-				<td style="text-align: right">S/&nbsp;{{ number_format($hostingAccount->pivot->amount, 2) }}</td>
+				<td style="text-align: right">S/&nbsp;{{ number_format((float) $hostingAccount->pivot->amount, 2, '.', ',') }}</td>
 			</tr>
 		@endforeach
 		{{-- Domains --}}
 		@foreach($renewal->domains as $domain)
 			<tr>
 				<td>Dominio {{ $domain->name }}</td>
-				<td style="text-align: right">S/&nbsp;{{ number_format($domain->pivot->amount, 2) }}</td>
+				<td style="text-align: right">S/&nbsp;{{ number_format((float) $domain->pivot->amount, 2, '.', ',') }}</td>
 			</tr>
 		@endforeach
 		{{-- Totals --}}
 		<tr>
 			<td style="font-weight: bold">Total renovación</td>
-			<td style="font-weight: bold; text-align: right">S/&nbsp;{{ number_format($renewal->amount, 2) }}</td>
+			<td style="font-weight: bold; text-align: right">S/&nbsp;{{ number_format((float) $renewal->amount, 2, '.', ',') }}</td>
 		</tr>
 	</table>
 

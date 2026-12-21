@@ -5,11 +5,12 @@ namespace App\Filament\Resources\RenewalResource\RelationManagers;
 use App\Models\HostingAccount;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables\Actions\AttachAction;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class HostingAccountsRelationManager extends RelationManager
 {
@@ -21,9 +22,13 @@ class HostingAccountsRelationManager extends RelationManager
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('name')
-                    ->required()
-                    ->maxLength(255),
+                Forms\Components\TextInput::make('amount')
+                    ->label('Amount (year)')
+                    ->prefix('PEN')
+                    ->numeric()
+                    ->step(0.01)
+                    ->minValue(0)
+                    ->required(),
             ]);
     }
 
@@ -35,7 +40,7 @@ class HostingAccountsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('name')
 					->label('Domain'),
 				Tables\Columns\TextColumn::make('plan.name'),
-				Tables\Columns\TextColumn::make('amount')
+				Tables\Columns\TextColumn::make('pivot.amount')
 					->label('Amount (year)')
 					->description(fn(HostingAccount $record): string => 'List price: PEN ' . $record->plan->price_year)
 					->money('PEN'),
@@ -44,12 +49,40 @@ class HostingAccountsRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
-//                Tables\Actions\CreateAction::make(),
-				Tables\Actions\AssociateAction::make(),
+				AttachAction::make()
+					->form(fn(AttachAction $action): array => [
+						$action->getRecordSelect()
+							->live()
+							->afterStateUpdated(function (Set $set, $state): void {
+								$price = HostingAccount::query()
+									->with('plan')
+									->find($state)
+									?->plan
+									?->price_year;
+
+								if ($price !== null) {
+									$set('amount', $price);
+								}
+							}),
+						Forms\Components\TextInput::make('amount')
+							->label('Amount (year)')
+							->prefix('PEN')
+							->numeric()
+							->step(0.01)
+							->minValue(0)
+							->required()
+							->default(0),
+					])
+					->recordSelectOptionsQuery(fn(Builder $query): Builder => $query
+						->where('client_id', $this->getOwnerRecord()->customer_id)),
             ])
             ->actions([
-//                Tables\Actions\EditAction::make(),
-//                Tables\Actions\DeleteAction::make(),
+				Tables\Actions\EditAction::make()
+					->mutateRecordDataUsing(function (array $data, HostingAccount $record): array {
+						$data['amount'] = $record->pivot->amount;
+
+						return $data;
+					}),
 				Tables\Actions\DissociateAction::make(),
             ])
             ->bulkActions([

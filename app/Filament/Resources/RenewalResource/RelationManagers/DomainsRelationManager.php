@@ -2,13 +2,15 @@
 
 namespace App\Filament\Resources\RenewalResource\RelationManagers;
 
-use Filament\Forms;
+use App\Models\Domain;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables\Actions\AttachAction;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class DomainsRelationManager extends RelationManager
 {
@@ -20,9 +22,13 @@ class DomainsRelationManager extends RelationManager
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('name')
-                    ->required()
-                    ->maxLength(255),
+                TextInput::make('amount')
+                    ->label('Amount (year)')
+                    ->prefix('PEN')
+                    ->numeric()
+                    ->step(0.01)
+                    ->minValue(0)
+                    ->required(),
             ]);
     }
 
@@ -32,7 +38,7 @@ class DomainsRelationManager extends RelationManager
             ->recordTitleAttribute('name')
             ->columns([
                 Tables\Columns\TextColumn::make('name'),
-				Tables\Columns\TextColumn::make('amount')
+                Tables\Columns\TextColumn::make('pivot.amount')
 					->label('Amount (year)')
 					->money('PEN'),
             ])
@@ -40,12 +46,30 @@ class DomainsRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
-//                Tables\Actions\CreateAction::make(),
-				Tables\Actions\AssociateAction::make(),
+				AttachAction::make()
+					->form(fn(AttachAction $action): array => [
+						$action->getRecordSelect()
+							->live()
+							->afterStateUpdated(fn(Set $set) => $set('amount', 65.00)),
+						TextInput::make('amount')
+							->label('Amount (year)')
+							->prefix('PEN')
+							->numeric()
+							->step(0.01)
+							->minValue(0)
+							->required()
+							->default(65.00),
+					])
+					->recordSelectOptionsQuery(fn(Builder $query): Builder => $query
+						->where('client_id', $this->getOwnerRecord()->customer_id)),
             ])
             ->actions([
-//                Tables\Actions\EditAction::make(),
-//                Tables\Actions\DeleteAction::make(),
+				Tables\Actions\EditAction::make()
+					->mutateRecordDataUsing(function (array $data, Domain $record): array {
+						$data['amount'] = $record->pivot->amount;
+
+						return $data;
+					}),
 				Tables\Actions\DissociateAction::make(),
             ])
             ->bulkActions([

@@ -151,6 +151,47 @@ php artisan queue:table
 php artisan migrate  --seed
 ```
 
+## Automatic renewal notifications
+
+Renewal alerts are generated and sent synchronously by Laravel's scheduler. No queue worker is required. Configure the
+schedule time and IANA timezone in `.env`; both values are required, and the task is not registered if either is missing:
+
+```dotenv
+RENEWALS_SCHEDULE_TIME=08:00
+RENEWALS_SCHEDULE_TIMEZONE=America/Lima
+```
+
+Configure the SMTP transport using the credentials supplied by your hosting provider. Do not commit credentials:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=<smtp-host>
+MAIL_PORT=<smtp-port>
+MAIL_USERNAME=<smtp-username>
+MAIL_PASSWORD=<smtp-password>
+MAIL_FROM_ADDRESS=<sender-address>
+MAIL_FROM_NAME=AdminISOL
+```
+
+After changing environment configuration in production, refresh Laravel's configuration cache with `php artisan config:cache`.
+
+The scheduler's `withoutOverlapping` protection needs a persistent cache store that supports locks. The configured
+`CACHE_STORE` may use `database` (apply the included `cache` and `cache_locks` migrations) or `file` with writable storage;
+do not use the non-persistent `array` store for scheduled runs.
+
+In cPanel, create a cron job that runs Laravel's scheduler every minute. Replace the project and PHP paths with the values
+provided by your hosting account:
+
+```shell
+* * * * * cd /home/<cpanel-user>/<project-path> && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
+```
+
+The scheduled command generates eligible renewal alerts and then sends pending notifications through SMTP in the same
+process. Before enabling it, audit existing `renewables.amount` values: this implementation stores new amounts in cents but
+does not convert historical rows whose unit has not been verified. Perform any historical data migration only after that
+audit.
+
 ## Useful links
 
 * [Deploying Laravel applications](https://laravel.com/docs/10.x/deployment)
