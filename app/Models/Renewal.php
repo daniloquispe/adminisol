@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 
 /**
@@ -22,7 +23,17 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  */
 class Renewal extends Model
 {
-	protected $fillable = ['notification_sent_at'];
+	protected $fillable = [
+		'customer_id',
+		'due_at',
+		'currency_id',
+		'notification_sent_at',
+		'payment_verified_at',
+		'renewed_at',
+		'invoice_sent_at',
+		'bank_account_id',
+		'notes',
+	];
 
 	protected function casts(): array
 	{
@@ -38,18 +49,25 @@ class Renewal extends Model
 	public function hostingAccounts(): MorphToMany
 	{
 		return $this->morphedByMany(HostingAccount::class, 'renewable')
+			->using(RenewablePivot::class)
 			->withPivot('amount');
 	}
 
 	public function domains(): MorphToMany
 	{
 		return $this->morphedByMany(Domain::class, 'renewable')
+			->using(RenewablePivot::class)
 			->withPivot('amount');
 	}
 
 	public function customer(): BelongsTo
 	{
 		return $this->belongsTo(Customer::class);
+	}
+
+	public function notificationDeliveries(): HasMany
+	{
+		return $this->hasMany(RenewalNotificationDelivery::class);
 	}
 
 	public function status(): Attribute
@@ -73,7 +91,9 @@ class Renewal extends Model
 	{
 		return Attribute::make(function ()
 		{
-			return $this->hostingAccounts()->sum('amount') + $this->domains()->sum('amount');
+			$amountInCents = $this->hostingAccounts()->sum('amount') + $this->domains()->sum('amount');
+
+			return round($amountInCents / 100, 2);
 		});
 	}
 

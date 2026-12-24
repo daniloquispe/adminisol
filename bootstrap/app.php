@@ -1,10 +1,11 @@
 <?php
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
-(new \Bugsnag\BugsnagLaravel\OomBootstrapper())->bootstrap();
+(new \Bugsnag\BugsnagLaravel\OomBootstrapper)->bootstrap();
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,6 +14,20 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands()
+    ->withSchedule(function (Schedule $schedule): void {
+        $time = config('renewals.schedule.time');
+        $timezone = config('renewals.schedule.timezone');
+
+        if (blank($time) || blank($timezone)) {
+            return;
+        }
+
+        $schedule->command('renewals:process')
+            ->dailyAt($time)
+            ->timezone($timezone)
+            ->withoutOverlapping();
+    })
     ->withMiddleware(function (Middleware $middleware) {
         //
     })

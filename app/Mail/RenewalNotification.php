@@ -4,7 +4,6 @@ namespace App\Mail;
 
 use App\Models\Renewal;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -28,14 +27,24 @@ class RenewalNotification extends Mailable
      */
     public function envelope(): Envelope
     {
-		$mainDomain = $this->renewal
-			->hostingAccounts()
-			->first()
-			->mainDomain
-			->name;
+        $this->renewal->loadMissing(['hostingAccounts.mainDomain', 'domains']);
+
+        $services = $this->renewal->hostingAccounts
+            ->map(fn ($hostingAccount) => $hostingAccount->mainDomain?->name)
+            ->toBase()
+            ->merge($this->renewal->domains->pluck('name'))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $subject = 'Aviso de renovación de servicios';
+
+        if ($services->isNotEmpty()) {
+            $subject .= ' - '.$services->implode(', ');
+        }
 
         return new Envelope(
-            subject: 'Aviso de renovación de servicios - ' . $mainDomain,
+            subject: $subject,
         );
     }
 
@@ -46,7 +55,7 @@ class RenewalNotification extends Mailable
     {
         return new Content(
             view: 'mail.renewal.notification',
-//			with: ['contactName' => $this->contactName, 'renewal' => $this->renewal, 'bankAccounts' => $this->bankAccounts],
+            //			with: ['contactName' => $this->contactName, 'renewal' => $this->renewal, 'bankAccounts' => $this->bankAccounts],
         );
     }
 

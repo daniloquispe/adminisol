@@ -24,7 +24,9 @@ abstract class Renewable extends Model
 
 	public function renewals(): MorphToMany
 	{
-		return $this->morphToMany(Renewal::class, 'renewable');
+		return $this->morphToMany(Renewal::class, 'renewable')
+			->using(RenewablePivot::class)
+			->withPivot('amount');
 	}
 
 	public function customer(): BelongsTo
