@@ -3,17 +3,21 @@
 namespace App\Filament\Resources\Renewals\RelationManagers;
 
 use App\Filament\Resources\Domains\DomainResource;
+use App\Models\Domain;
 use BackedEnum;
-use Filament\Actions\AssociateAction;
+use Filament\Actions\AttachAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DissociateAction;
-use Filament\Actions\DissociateBulkAction;
+use Filament\Actions\DetachAction;
+use Filament\Actions\DetachBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class DomainsRelationManager extends RelationManager
 {
@@ -50,18 +54,44 @@ class DomainsRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
-//                Tables\Actions\CreateAction::make(),
-				AssociateAction::make(),
+                AttachAction::make()
+                    ->schema(fn (AttachAction $action): array => [
+                        $action->getRecordSelect()
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('amount', 65)),
+                        TextInput::make('amount')
+                            ->label('Amount (year)')
+                            ->prefix('PEN')
+                            ->numeric()
+                            ->step(0.01)
+                            ->minValue(0)
+                            ->required()
+                            ->default(65),
+                    ])
+                    ->recordSelectOptionsQuery(fn (Builder $query): Builder => $query
+                        ->where('client_id', $this->getOwnerRecord()->customer_id)),
             ])
             ->recordActions([
-//                Tables\Actions\EditAction::make(),
-//                Tables\Actions\DeleteAction::make(),
-				DissociateAction::make(),
+                EditAction::make()
+                    ->schema([
+                        TextInput::make('amount')
+                            ->label('Amount (year)')
+                            ->prefix('PEN')
+                            ->numeric()
+                            ->step(0.01)
+                            ->minValue(0)
+                            ->required(),
+                    ])
+                    ->mutateRecordDataUsing(function (array $data, Domain $record): array {
+                        $data['amount'] = $record->pivot->amount;
+
+                        return $data;
+                    }),
+                DetachAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-//                    Tables\Actions\DeleteBulkAction::make(),
-					DissociateBulkAction::make(),
+                    DetachBulkAction::make(),
                 ]),
             ]);
     }
